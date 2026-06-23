@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Погодный мобиль · Weather Mobile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1F3A4D; --paper:#FBF6EC; --coral:#E8553A; --teal:#1FA8A0;
+    --amber:#F2A93B; --sky:#5BA9E6; --green:#2EA44F; --red:#D64545;
+    --card:#ffffff; --line:#E3D9C6;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:'Nunito',sans-serif; color:var(--ink);
+    background:#cdd6db;
+    min-height:100vh;
+  }
+  #bg{
+    position:fixed; inset:0; z-index:-1; transition:background .9s ease;
+    background:linear-gradient(180deg,#aeb9c0 0%,#c7cdc9 100%);
+  }
+  #app{max-width:760px; margin:0 auto; padding:0 12px 18px; }
+  h1,h2,h3,.disp{font-family:'Baloo 2',cursive;}
+
+  /* ===== HEADER ===== */
+  header{
+    position:sticky; top:0; z-index:30;
+    margin:0 -12px 10px; padding:8px 12px;
+    background:rgba(251,246,236,.94); backdrop-filter:blur(4px);
+    border-bottom:3px solid var(--line);
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .score{
+    font-family:'Baloo 2',cursive; font-weight:800; font-size:1.05rem;
+    background:var(--amber); color:#fff; padding:5px 12px; border-radius:999px;
+    box-shadow:0 3px 0 #c97f1f; white-space:nowrap; transition:transform .15s;
+  }
+  .score.bump{transform:scale(1.28);}
+  .stagepill{
+    font-family:'Baloo 2',cursive; font-weight:700; font-size:.85rem;
+    background:var(--ink); color:#fff; padding:5px 11px; border-radius:999px; white-space:nowrap;
+  }
+  .mob{flex:1 1 150px; min-width:140px;}
+  .mob .lab{font-size:.72rem; font-weight:800; display:flex; justify-content:space-between; opacity:.85;}
+  .mbar{height:14px; background:#e7ddca; border-radius:999px; overflow:hidden; border:2px solid #d7cbb3;}
+  .mfill{height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg,var(--teal),var(--sky),var(--amber)); transition:width .5s ease;}
+
+  /* ===== STAGE CARD ===== */
+  .panel{
+    background:var(--card); border:3px solid var(--ink); border-radius:20px;
+    padding:16px; box-shadow:0 6px 0 rgba(31,58,77,.22);
+  }
+  .intro h2{margin:.1em 0 .3em; font-size:1.5rem; color:var(--coral);}
+  .intro p{font-size:1.02rem; line-height:1.5; margin:.4em 0;}
+  .step-num{font-family:'Baloo 2',cursive; font-weight:800; color:#fff; background:var(--teal);
+    display:inline-block; width:28px; height:28px; line-height:28px; text-align:center; border-radius:50%; margin-right:6px;}
+  .q-count{font-size:.85rem; font-weight:800; opacity:.7; text-align:right; margin-bottom:6px;}
+
+  .btn{
+    font-family:'Baloo 2',cursive; font-weight:700; cursor:pointer; border:none;
+    border-radius:14px; padding:12px 18px; font-size:1.05rem; color:#fff;
+    background:var(--ink); box-shadow:0 4px 0 rgba(0,0,0,.25); transition:transform .08s;
+  }
+  .btn:active{transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,.25);}
+  .btn.go{background:var(--coral); box-shadow:0 4px 0 #a93115; font-size:1.2rem; padding:14px 26px;}
+  .btn.ghost{background:#fff; color:var(--ink); border:2px solid var(--ink); box-shadow:0 4px 0 var(--line);}
+  .center{text-align:center;}
+
+  /* prompt visual */
+  .visual{font-size:4.6rem; text-align:center; line-height:1; margin:6px 0 12px; user-select:none;}
+  .visual svg{width:120px; height:120px;}
+
+  /* options grid */
+  .opts{display:grid; grid-template-columns:repeat(2,1fr); gap:10px;}
+  @media(min-width:520px){.opts{grid-template-columns:repeat(3,1fr);}}
+  .opt{
+    font-family:'Baloo 2',cursive; font-weight:700; font-size:1.05rem; cursor:pointer;
+    background:#fff; color:var(--ink); border:3px solid var(--ink); border-radius:14px;
+    padding:14px 8px; text-align:center; box-shadow:0 4px 0 var(--line); transition:transform .08s;
+  }
+  .opt:active{transform:translateY(2px);}
+  .opt.correct{background:var(--green); color:#fff; border-color:#1e7a38; box-shadow:0 4px 0 #1e7a38;}
+  .opt.wrong{background:var(--red); color:#fff; border-color:#9c2f2f; box-shadow:0 4px 0 #9c2f2f;}
+  .opt.dim{opacity:.45;}
+
+  /* memory */
+  .mgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  @media(min-width:520px){.mgrid{grid-template-columns:repeat(4,1fr);}}
+  .mcard{
+    aspect-ratio:1/1; border-radius:14px; cursor:pointer; position:relative;
+    border:3px solid var(--ink); box-shadow:0 4px 0 var(--line);
+    display:flex; align-items:center; justify-content:center; padding:4px; text-align:center;
+    font-family:'Baloo 2',cursive; font-weight:700; font-size:.98rem; transition:transform .1s;
+  }
+  .mcard .back{background:var(--sky);} 
+  .mcard.down{background:linear-gradient(135deg,var(--teal),var(--sky)); color:transparent;}
+  .mcard.down::after{content:"🧶"; color:#fff; font-size:1.6rem;}
+  .mcard.up{background:#fff; color:var(--ink);}
+  .mcard.matched{background:var(--green); color:#fff; border-color:#1e7a38; box-shadow:0 4px 0 #1e7a38; cursor:default;}
+  .mcard.miss{background:var(--red); color:#fff; animation:shake .35s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+  /* tiles (sentence build + anagram) */
+  .builder{min-height:54px; border:3px dashed var(--line); border-radius:14px; padding:8px;
+    display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; background:#fffdf7;}
+  .builder:empty::before{content:"Нажимай по порядку 👇"; opacity:.45; font-weight:700;}
+  .pool{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px;}
+  .tile{
+    font-family:'Baloo 2',cursive; font-weight:700; font-size:1.1rem; cursor:pointer;
+    background:#fff; color:var(--ink); border:3px solid var(--ink); border-radius:12px;
+    padding:9px 14px; box-shadow:0 4px 0 var(--line); transition:transform .08s;
+  }
+  .tile:active{transform:translateY(2px);}
+  .tile.used{visibility:hidden;}
+  .tile.placed{background:var(--amber); color:#fff; border-color:#c97f1f; box-shadow:0 4px 0 #c97f1f;}
+  .tile.lett{min-width:42px; text-align:center; text-transform:uppercase;}
+  .rowbtns{display:flex; gap:10px; flex-wrap:wrap; justify-content:center;}
+
+  /* true/false */
+  .tf{display:flex; gap:12px; justify-content:center;}
+  .tf .opt{min-width:130px; font-size:1.2rem;}
+
+  /* boss */
+  .bosswrap{text-align:center;}
+  .hpbar{height:18px; background:#e7ddca; border:2px solid #b9402f; border-radius:999px; overflow:hidden; margin:6px auto 12px; max-width:320px;}
+  .hpfill{height:100%; background:linear-gradient(90deg,#D64545,#E8553A); transition:width .4s;}
+  .bosshit{animation:shake .35s;}
+  .bossheal{animation:heal .5s;}
+  @keyframes heal{0%{filter:none}50%{filter:drop-shadow(0 0 10px #4caf50)}100%{filter:none}}
+
+  /* feedback */
+  .toast{
+    position:fixed; left:50%; top:18%; z-index:60;
+    transform:translateX(-50%);
+    font-family:'Baloo 2',cursive; font-weight:800; font-size:1.5rem; color:#fff;
+    background:var(--green); padding:14px 26px; border-radius:16px; box-shadow:0 6px 18px rgba(0,0,0,.3);
+    opacity:0; pointer-events:none; transition:opacity .2s, top .25s;
+  }
+  .toast.show{opacity:1; top:14%;}
+  .overlay{
+    position:fixed; inset:0; z-index:55; background:rgba(31,58,77,.45);
+    display:none; align-items:center; justify-content:center; padding:18px;
+  }
+  .overlay.show{display:flex;}
+  .errbox{
+    background:#fff; border:4px solid var(--red); border-radius:18px; padding:18px 18px 16px;
+    max-width:420px; width:100%; text-align:center; position:relative; box-shadow:0 10px 30px rgba(0,0,0,.3);
+  }
+  .errbox h3{color:var(--red); margin:.1em 0 .4em; font-size:1.3rem;}
+  .errbox .ans{font-size:1.25rem; font-weight:800; margin:.4em 0; color:var(--ink);}
+  .errbox .ans b{color:var(--green);}
+  .xclose{
+    position:absolute; top:-16px; right:-16px; width:42px; height:42px; border-radius:50%;
+    background:var(--red); color:#fff; border:3px solid #fff; cursor:pointer;
+    font-family:'Baloo 2',cursive; font-weight:800; font-size:1.4rem; line-height:1; box-shadow:0 4px 10px rgba(0,0,0,.3);
+  }
+  .hint{font-size:.95rem; opacity:.8; margin-top:8px;}
+  .retry{color:var(--red); font-weight:800; margin-top:8px; min-height:1.2em;}
+
+  /* win */
+  .win h2{font-size:2rem; color:var(--coral); margin:.2em 0;}
+  .stars{font-size:2.6rem; letter-spacing:6px; margin:.2em 0;}
+  .mobile-art{display:flex; justify-content:center; margin:6px 0 4px;}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="app">
+  <header>
+    <div class="score" id="score">⭐ 0</div>
+    <div class="stagepill" id="stagepill">Старт</div>
+    <div class="mob">
+      <div class="lab"><span>🧵 Мобиль</span><span id="mobpct">0%</span></div>
+      <div class="mbar"><div class="mfill" id="mfill"></div></div>
+    </div>
+  </header>
+  <main id="screen"></main>
+</div>
+
+<div class="toast" id="toast">ВЕРНО! +10 ⭐️</div>
+<div class="overlay" id="overlay">
+  <div class="errbox">
+    <button class="xclose" id="xclose" aria-label="Закрыть">×</button>
+    <h3>Почти! 🙈</h3>
+    <div class="ans" id="errans"></div>
+    <p class="hint">Нажми × и идём дальше.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ====================== ДАННЫЕ / DATA ====================== */
+/* Целевая лексика. Русские подсказки — формальные глоссы. */
+const VOCAB = [
+  {en:"sunny",       art:"",   ru:"солнечно"},
+  {en:"rainy",       art:"",   ru:"дождливо"},
+  {en:"snowy",       art:"",   ru:"снежно"},
+  {en:"windy",       art:"",   ru:"ветрено"},
+  {en:"cloudy",      art:"",   ru:"облачно"},
+  {en:"hot",         art:"",   ru:"жарко"},
+  {en:"cold",        art:"",   ru:"холодно"},
+  {en:"bathing suit",art:"a",  ru:"купальник"},
+  {en:"boots",       art:"",   ru:"ботинки"},
+  {en:"raincoat",    art:"a",  ru:"дождевик"},
+  {en:"sweater",     art:"a",  ru:"свитер"},
+  {en:"coat",        art:"a",  ru:"пальто"},
+  {en:"jeans",       art:"",   ru:"джинсы"},
+  {en:"shorts",      art:"",   ru:"шорты"},
+  {en:"sneakers",    art:"",   ru:"кроссовки"},
+  {en:"umbrella",    art:"an", ru:"зонт"}
+];
+const byEn = Object.fromEntries(VOCAB.map(v=>[v.en,v]));
+function label(v){ return (v.art? v.art+" ":"") + v.en; }
+
+/* визуал: emoji или ключ SVG */
+const VIS = {
+  sunny:"☀️", rainy:"🌧️", snowy:"❄️", windy:"💨", cloudy:"☁️",
+  hot:"🥵", cold:"🥶",
+  "bathing suit":"svg:swim", boots:"🥾", raincoat:"svg:rain", sweater:"svg:sweater",
+  coat:"svg:coat", jeans:"👖", shorts:"🩳", sneakers:"👟", umbrella:"☂️"
+};
+
+/* ====================== ОРИГИНАЛЬНЫЕ SVG ====================== */
+function svgClothes(key){
+  if(key==="sweater") return `<svg viewBox="0 0 100 100"><g stroke="#12343f" stroke-width="3" stroke-linejoin="round" fill="#1FA8A0">
+    <path d="M30 22 L50 30 L70 22 L86 38 L74 50 L70 46 L70 82 L30 82 L30 46 L26 50 L14 38 Z"/>
+    <path d="M40 28 q10 8 20 0" fill="none" stroke="#0d6b65" stroke-width="3"/>
+    <line x1="30" y1="76" x2="70" y2="76" stroke="#0d6b65" stroke-width="3"/></g></svg>`;
+  if(key==="coat") return `<svg viewBox="0 0 100 100"><g stroke="#12343f" stroke-width="3" stroke-linejoin="round" fill="#3A5A8C">
+    <path d="M34 20 L50 26 L66 20 L80 34 L72 46 L66 42 L66 88 L34 88 L34 42 L28 46 L20 34 Z"/>
+    <path d="M50 26 L50 88" stroke="#27406b" stroke-width="3"/>
+    <circle cx="46" cy="46" r="2.6" fill="#E0B23A" stroke="none"/>
+    <circle cx="46" cy="62" r="2.6" fill="#E0B23A" stroke="none"/>
+    <circle cx="46" cy="78" r="2.6" fill="#E0B23A" stroke="none"/></g></svg>`;
+  if(key==="rain") return `<svg viewBox="0 0 100 100"><g stroke="#9a7a12" stroke-width="3" stroke-linejoin="round" fill="#F2C038">
+    <path d="M50 16 q-16 2 -18 18 L30 22 L50 28 L70 22 L68 34 q-2 -16 -18 -18Z"/>
+    <path d="M32 26 L50 32 L68 26 L80 40 L72 50 L68 46 L68 86 L32 86 L32 46 L28 50 L20 40 Z"/>
+    <path d="M50 32 L50 86" stroke="#cf9c10" stroke-width="3"/></g></svg>`;
+  if(key==="swim") return `<svg viewBox="0 0 100 100"><g stroke="#a82f5e" stroke-width="3" stroke-linejoin="round" fill="#EE6E8E">
+    <path d="M30 24 q20 -8 40 0 L66 50 q-4 14 -16 14 q-12 0 -16 -14 Z"/>
+    <path d="M40 64 q-4 14 -2 18 L52 82 L52 66" />
+    <path d="M60 64 q4 14 2 18 L52 82" />
+    <path d="M30 24 q20 10 40 0" fill="none" stroke="#a82f5e" stroke-width="3"/></g></svg>`;
+  return "";
+}
+function visHTML(en){
+  const v=VIS[en]||"❓";
+  if(v.startsWith("svg:")) return svgClothes(v.slice(4));
+  return v;
+}
+function cloudHelper(){
+  return `<svg viewBox="0 0 160 120" style="width:150px;height:auto;display:block;margin:0 auto;">
+   <g>
+    <ellipse cx="80" cy="64" rx="56" ry="34" fill="#ffffff" stroke="#1F3A4D" stroke-width="4"/>
+    <circle cx="44" cy="60" r="22" fill="#ffffff" stroke="#1F3A4D" stroke-width="4"/>
+    <circle cx="116" cy="58" r="24" fill="#ffffff" stroke="#1F3A4D" stroke-width="4"/>
+    <circle cx="66" cy="60" r="5" fill="#1F3A4D"/><circle cx="94" cy="60" r="5" fill="#1F3A4D"/>
+    <circle cx="64.5" cy="58.5" r="1.6" fill="#fff"/><circle cx="92.5" cy="58.5" r="1.6" fill="#fff"/>
+    <path d="M70 74 q10 9 20 0" fill="none" stroke="#1F3A4D" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="52" cy="72" r="6" fill="#F2A93B" opacity=".55"/><circle cx="108" cy="70" r="6" fill="#F2A93B" opacity=".55"/>
+    <rect x="120" y="74" width="6" height="30" rx="3" fill="#E8553A" transform="rotate(28 123 89)"/>
+    <path d="M138 96 l6 12 l-12 -2 Z" fill="#F2A93B"/>
+   </g></svg>`;
+}
+function stormBoss(hpClass){
+  return `<svg viewBox="0 0 160 130" class="${hpClass||''}" style="width:170px;height:auto;display:block;margin:0 auto;">
+    <ellipse cx="80" cy="58" rx="60" ry="36" fill="#5C6B76" stroke="#2b3942" stroke-width="4"/>
+    <circle cx="42" cy="54" r="22" fill="#5C6B76" stroke="#2b3942" stroke-width="4"/>
+    <circle cx="118" cy="52" r="24" fill="#5C6B76" stroke="#2b3942" stroke-width="4"/>
+    <circle cx="64" cy="54" r="6" fill="#fff"/><circle cx="96" cy="54" r="6" fill="#fff"/>
+    <circle cx="65" cy="55" r="3" fill="#1F3A4D"/><circle cx="95" cy="55" r="3" fill="#1F3A4D"/>
+    <path d="M56 46 l14 5 M104 46 l-14 5" stroke="#2b3942" stroke-width="3" stroke-linecap="round"/>
+    <path d="M68 76 q12 -8 24 0" fill="none" stroke="#2b3942" stroke-width="4" stroke-linecap="round"/>
+    <path d="M78 92 l-10 18 l8 0 l-8 16 l20 -22 l-8 0 l8 -12 Z" fill="#F2D34A" stroke="#caa61f" stroke-width="2"/>
+  </svg>`;
+}
+function mobileArt(){
+  /* собранный погодный мобиль — финальный визуал */
+  const cards=["☀️","🌧️","❄️","💨","☁️"];
+  let c="";
+  cards.forEach((e,i)=>{ const x=30+i*60; const col=["#F2A93B","#5BA9E6","#bcd6ea","#1FA8A0","#E8553A"][i];
+    c+=`<line x1="${x}" y1="40" x2="${x}" y2="${70+ (i%2?14:0)}" stroke="#E8553A" stroke-width="3"/>
+        <rect x="${x-18}" y="${70+(i%2?14:0)}" width="36" height="36" rx="7" fill="#fff" stroke="${col}" stroke-width="4"/>
+        <text x="${x}" y="${94+(i%2?14:0)}" font-size="20" text-anchor="middle">${e}</text>`;});
+  return `<svg viewBox="0 0 330 150" style="width:300px;height:auto;">
+    <path d="M30 40 q135 -34 270 0" fill="none" stroke="#7fb6e0" stroke-width="7" stroke-linecap="round"/>
+    <path d="M165 8 q14 0 14 14 q0 8 -14 12" fill="none" stroke="#7fb6e0" stroke-width="7"/>
+    ${c}</svg>`;
+}
+
+/* ====================== ИГРОВОЕ СОСТОЯНИЕ ====================== */
+const TOTAL_TASKS = 60;      // верных ответов за идеальный проход
+const MAX_SCORE   = 600;     // 60 × 10
+let score = 0;
+let progress = 0;            // собранных деталей мобиля (cap TOTAL_TASKS)
+let stageIndex = 0;
+
+const elScore=document.getElementById('score');
+const elPill=document.getElementById('stagepill');
+const elMfill=document.getElementById('mfill');
+const elMpct=document.getElementById('mobpct');
+const elScreen=document.getElementById('screen');
+const elBg=document.getElementById('bg');
+const elToast=document.getElementById('toast');
+const elOverlay=document.getElementById('overlay');
+const elErrans=document.getElementById('errans');
+const elXclose=document.getElementById('xclose');
+
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function norm(s){return s.toLowerCase().replace(/[.,!?;:]/g,'').replace(/\s+/g,' ').trim();}
+
+function updateHUD(){
+  elScore.textContent="⭐ "+score;
+  const pc=Math.min(100,Math.round(progress/TOTAL_TASKS*100));
+  elMfill.style.width=pc+"%"; elMpct.textContent=pc+"%";
+  // фон плавно теплеет по мере сборки мобиля
+  const t=Math.min(1,progress/TOTAL_TASKS);
+  const top=mix([174,185,192],[123,182,224],t);   // серый → небесно-голубой
+  const bot=mix([199,205,201],[242,224,160],t);    // серый → тёплый солнечный
+  elBg.style.background=`linear-gradient(180deg,rgb(${top}) 0%, rgb(${bot}) 100%)`;
+}
+function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',');}
+
+function addCorrect(){
+  score+=10; progress=Math.min(TOTAL_TASKS,progress+1);
+  updateHUD();
+  elScore.classList.remove('bump'); void elScore.offsetWidth; elScore.classList.add('bump');
+}
+let _toastTimer=null;
+function correctToast(cb){
+  elToast.textContent="ВЕРНО! +10 ⭐️"; elToast.style.background="var(--green)";
+  elToast.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>{elToast.classList.remove('show'); if(cb)cb();},1300);
+}
+function wrongPanel(correctText,cb){
+  elErrans.innerHTML='Правильный ответ: <b>'+correctText+'</b>';
+  elOverlay.classList.add('show');
+  elXclose.onclick=()=>{ elOverlay.classList.remove('show'); if(cb)cb(); };
+}
+
+/* ====================== ОПИСАНИЕ ЭТАПОВ ====================== */
+/* Сюжет = 4 шага проекта «Make a weather mobile» + правда/ложь + финал. */
+const STAGES = [
+  {type:'intro'},
+  {type:'memory', title:'Этап 1/6 · Память',
+    proj:'Шаг 1. Нарисуй и вырежи картинки погоды.',
+    desc:'Найди пары: русское слово ↔ английское слово. Каждая пара — деталь мобиля!',
+    pairs:['sunny','rainy','snowy','windy','cloudy','hot']},
+  {type:'choice', title:'Этап 2/6 · Что это?',
+    proj:'Шаг 2. Вырежи картинки одежды.',
+    desc:'Посмотри на картинку и выбери правильное английское слово.',
+    items:VOCAB.map(v=>v.en)},   // 16 заданий
+  {type:'build', title:'Этап 3/6 · Собери фразу',
+    proj:'Шаг 3. Повесь ленту и добавь картинки погоды.',
+    desc:'Нажимай на слова по порядку и собери предложение. Кнопка «Сбросить» — начать заново.',
+    sents:[
+      ["What's","the","weather","like?"],
+      ["It's","sunny."],
+      ["It's","hot."],
+      ["It's","cold."],
+      ["It's","windy."],
+      ["Wear","your","coat."],
+      ["Wear","your","boots."],
+      ["Wear","your","sweater."],
+      ["Take","your","umbrella."],
+      ["Wear","your","raincoat."]
+    ]},
+  {type:'truefalse', title:'Этап 4/6 · Правда или ложь',
+    proj:'Шаг 4. Добавь картинки одежды.',
+    desc:'Подходит ли одежда к погоде? Нажми «Правда» или «Ложь».',
+    items:[
+      {t:"It's cold. Wear your sweater.", a:true},
+      {t:"It's hot. Wear your coat.", a:false},
+      {t:"It's rainy. Take your umbrella.", a:true},
+      {t:"It's snowy. Wear your boots.", a:true},
+      {t:"It's hot. Wear your bathing suit.", a:true},
+      {t:"It's cold. Wear your shorts.", a:false},
+      {t:"It's rainy. Wear your raincoat.", a:true},
+      {t:"It's snowy. Wear your shorts.", a:false}
+    ]},
+  {type:'anagram', title:'Этап 5/6 · Анаграмма',
+    proj:'Почти готово! Собери слова из букв.',
+    desc:'Нажимай на буквы по порядку и собери английское слово. Подсказка — слово по-русски.',
+    words:['sunny','windy','cloudy','boots','jeans','shorts','sweater','coat','umbrella','raincoat']},
+  {type:'boss', title:'Этап 6/6 · Финал',
+    proj:'Грозовик хочет испортить мобиль! Победи его.',
+    desc:'Верный ответ — удар по туче (−1 HP). Ошибка — туча лечится (+1 HP). Победи Грозовика!',
+    hp:10,
+    pool:[
+      {q:"☀️  It's ___", opts:["sunny","snowy","rainy"], a:"sunny"},
+      {q:"❄️  It's ___", opts:["snowy","sunny","hot"], a:"snowy"},
+      {q:"Выбери: «дождевик»", opts:["a raincoat","a coat","a sweater"], a:"a raincoat"},
+      {q:"It's rainy. Take your ___.", opts:["umbrella","bathing suit","shorts"], a:"umbrella"},
+      {q:"🥶  It's ___", opts:["cold","hot","sunny"], a:"cold"},
+      {q:"Выбери: «кроссовки»", opts:["sneakers","boots","jeans"], a:"sneakers"},
+      {q:"It's hot. Wear your ___.", opts:["bathing suit","coat","sweater"], a:"bathing suit"},
+      {q:"💨  It's ___", opts:["windy","rainy","cloudy"], a:"windy"},
+      {q:"Выбери: «джинсы»", opts:["jeans","shorts","a coat"], a:"jeans"},
+      {q:"It's snowy. Wear your ___.", opts:["boots","shorts","bathing suit"], a:"boots"},
+      {q:"☁️  It's ___", opts:["cloudy","sunny","hot"], a:"cloudy"},
+      {q:"Выбери: «зонт»", opts:["an umbrella","a raincoat","a coat"], a:"an umbrella"}
+    ]}
+];
+
+/* ====================== РЕНДЕР ====================== */
+function setPill(t){elPill.textContent=t;}
+function nextStage(){ stageIndex++; renderStage(); }
+
+function renderStage(){
+  const st=STAGES[stageIndex];
+  if(!st){ renderWin(); return; }
+  if(st.type==='intro') return renderIntro();
+  if(st.type==='memory') return renderMemory(st);
+  if(st.type==='choice') return renderChoice(st);
+  if(st.type==='build') return renderBuild(st);
+  if(st.type==='truefalse') return renderTF(st);
+  if(st.type==='anagram') return renderAnagram(st);
+  if(st.type==='boss') return renderBoss(st);
+}
+
+/* ---------- INTRO ---------- */
+function renderIntro(){
+  setPill('Старт');
+  elScreen.innerHTML=`<div class="panel intro center">
+    ${cloudHelper()}
+    <h2>Погодный мобиль</h2>
+    <p>Привет! Я — <b>Тучик</b>. Давай сделаем <b>weather mobile</b> —
+    подвеску с картинками погоды и одежды, как на странице учебника.</p>
+    <p>За каждый верный ответ на наш мобиль добавляется новая карточка.
+    Собери все <b>${TOTAL_TASKS}</b> деталей! 🧵</p>
+    <p style="font-size:.95rem;opacity:.8">6 этапов · английский: погода, одежда, <i>What's the weather like? · It's…</i> и команды.</p>
+    <button class="btn go" id="startBtn">Начать! ▶</button>
+  </div>`;
+  document.getElementById('startBtn').onclick=nextStage;
+  updateHUD();
+}
+
+/* ---------- общий шаблон задания ---------- */
+function stageHeader(st, qinfo){
+  return `<div class="panel">
+    <div class="q-count">${qinfo||''}</div>
+    <p style="margin:.1em 0 .2em"><span class="step-num">★</span><b>${st.proj}</b></p>
+    <p style="font-size:.95rem;opacity:.85;margin:.2em 0 .8em">${st.desc}</p>
+    <div id="body"></div>
+  </div>`;
+}
+
+/* ---------- MEMORY ---------- */
+function renderMemory(st){
+  setPill(st.title); updateHUD();
+  elScreen.innerHTML=stageHeader(st);
+  const body=document.getElementById('body');
+  let cards=[];
+  st.pairs.forEach((en,i)=>{
+    const v=byEn[en];
+    cards.push({id:i, txt:v.ru, kind:'ru'});
+    cards.push({id:i, txt:v.en, kind:'en'});
+  });
+  cards=shuffle(cards);
+  let matched=0, first=null, lock=false;
+  const grid=document.createElement('div'); grid.className='mgrid'; body.appendChild(grid);
+  cards.forEach((c,idx)=>{
+    const d=document.createElement('div'); d.className='mcard down'; d.dataset.idx=idx;
+    d.onclick=()=>{
+      if(lock||d.classList.contains('matched')||d===first) return;
+      d.classList.remove('down'); d.classList.add('up'); d.textContent=c.txt;
+      if(!first){ first=d; return; }
+      lock=true;
+      const fi=cards[first.dataset.idx], si=c;
+      if(fi.id===si.id && fi.kind!==si.kind){
+        setTimeout(()=>{ first.classList.add('matched'); d.classList.add('matched'); 
+          first=null; lock=false; matched++; addCorrect();
+          correctToast(()=>{ if(matched===st.pairs.length) setTimeout(nextStage,400); });
+        },250);
+      } else {
+        first.classList.add('miss'); d.classList.add('miss');
+        const f=first;
+        setTimeout(()=>{
+          f.classList.remove('miss','up'); f.classList.add('down'); f.textContent='';
+          d.classList.remove('miss','up'); d.classList.add('down'); d.textContent='';
+          first=null; lock=false;
+        },800);
+      }
+    };
+    grid.appendChild(d);
+  });
+}
+
+/* ---------- CHOICE OF 6 ---------- */
+function renderChoice(st){
+  setPill(st.title); updateHUD();
+  let i=0; const items=shuffle(st.items);
+  function q(){
+    if(i>=items.length){ return nextStage(); }
+    const en=items[i]; const v=byEn[en];
+    elScreen.innerHTML=stageHeader(st, `Слово ${i+1} из ${items.length}`);
+    const body=document.getElementById('body');
+    const vis=visHTML(en);
+    let distract=shuffle(VOCAB.filter(x=>x.en!==en)).slice(0,5).map(x=>x.en);
+    let opts=shuffle([en,...distract]);
+    body.innerHTML=`<div class="visual">${vis}</div>
+      <div class="opts" id="opts"></div><div class="retry" id="retry"></div>`;
+    const wrap=document.getElementById('opts'); let attempts=0; let done=false;
+    opts.forEach(o=>{
+      const b=document.createElement('button'); b.className='opt'; b.textContent=label(byEn[o]);
+      b.onclick=()=>{
+        if(done) return;
+        if(o===en){
+          done=true; b.classList.add('correct'); addCorrect();
+          correctToast(()=>{ i++; q(); });
+        } else {
+          attempts++;
+          if(attempts>=2){
+            done=true; b.classList.add('wrong');
+            [...wrap.children].forEach(c=>{ if(c.textContent===label(v)) c.classList.add('correct'); });
+            wrongPanel(label(v), ()=>{ i++; q(); });
+          } else {
+            b.classList.add('wrong'); b.disabled=true; b.classList.add('dim');
+            document.getElementById('retry').textContent='Попробуй ещё раз 🙂';
+          }
+        }
+      };
+      wrap.appendChild(b);
+    });
+  }
+  q();
+}
+
+/* ---------- SENTENCE BUILD ---------- */
+function renderBuild(st){
+  setPill(st.title); updateHUD();
+  let i=0; const sents=shuffle(st.sents);
+  function q(){
+    if(i>=sents.length){ return nextStage(); }
+    const target=sents[i];
+    elScreen.innerHTML=stageHeader(st, `Фраза ${i+1} из ${sents.length}`);
+    const body=document.getElementById('body');
+    body.innerHTML=`<div class="builder" id="builder"></div>
+      <div class="pool" id="pool"></div>
+      <div class="retry" id="retry"></div>
+      <div class="rowbtns">
+        <button class="btn ghost" id="reset">Сбросить</button>
+        <button class="btn" id="check">Проверить</button>
+      </div>`;
+    const builder=document.getElementById('builder'); const pool=document.getElementById('pool');
+    let chosen=[]; let attempts=0; let done=false;
+    const order=shuffle(target.map((w,idx)=>({w,idx})));
+    order.forEach(o=>{
+      const t=document.createElement('button'); t.className='tile'; t.textContent=o.w;
+      t.onclick=()=>{ if(done||t.classList.contains('used')) return;
+        t.classList.add('used'); chosen.push({w:o.w,el:t}); paint(); };
+      pool.appendChild(t);
+    });
+    function paint(){
+      builder.innerHTML='';
+      chosen.forEach((c,ci)=>{
+        const p=document.createElement('button'); p.className='tile placed'; p.textContent=c.w;
+        p.onclick=()=>{ if(done) return; c.el.classList.remove('used'); chosen.splice(ci,1); paint(); };
+        builder.appendChild(p);
+      });
+    }
+    document.getElementById('reset').onclick=()=>{ if(done) return;
+      chosen.forEach(c=>c.el.classList.remove('used')); chosen=[]; paint();
+      document.getElementById('retry').textContent='';
+    };
+    document.getElementById('check').onclick=()=>{
+      if(done) return;
+      const got=chosen.map(c=>c.w).join(' ');
+      if(norm(got)===norm(target.join(' '))){
+        done=true; correctOK();
+      } else {
+        attempts++;
+        if(attempts>=2){ done=true; wrongPanel(target.join(' '), ()=>{ i++; q(); }); }
+        else document.getElementById('retry').textContent='Не совсем. Попробуй ещё раз 🙂';
+      }
+    };
+    function correctOK(){ addCorrect(); correctToast(()=>{ i++; q(); }); }
+  }
+  q();
+}
+
+/* ---------- TRUE / FALSE ---------- */
+function renderTF(st){
+  setPill(st.title); updateHUD();
+  let i=0; const items=shuffle(st.items);
+  function q(){
+    if(i>=items.length){ return nextStage(); }
+    const it=items[i];
+    elScreen.innerHTML=stageHeader(st, `Вопрос ${i+1} из ${items.length}`);
+    const body=document.getElementById('body');
+    body.innerHTML=`<p class="disp center" style="font-size:1.5rem;margin:10px 0 16px">${it.t}</p>
+      <div class="tf"><button class="opt" data-v="true">✅ Правда</button>
+      <button class="opt" data-v="false">❌ Ложь</button></div>`;
+    let done=false;
+    body.querySelectorAll('.opt').forEach(b=>{
+      b.onclick=()=>{ if(done) return; done=true;
+        const val=b.dataset.v==='true';
+        if(val===it.a){ b.classList.add('correct'); addCorrect(); correctToast(()=>{ i++; q(); }); }
+        else{ b.classList.add('wrong');
+          const right=it.a?'Правда ✅':'Ложь ❌';
+          wrongPanel(right, ()=>{ i++; q(); });
+        }
+      };
+    });
+  }
+  q();
+}
+
+/* ---------- ANAGRAM ---------- */
+function renderAnagram(st){
+  setPill(st.title); updateHUD();
+  let i=0; const words=shuffle(st.words);
+  function q(){
+    if(i>=words.length){ return nextStage(); }
+    const word=words[i]; const v=byEn[word];
+    elScreen.innerHTML=stageHeader(st, `Слово ${i+1} из ${words.length}`);
+    const body=document.getElementById('body');
+    body.innerHTML=`<p class="center" style="font-size:1.15rem;margin:6px 0 10px">
+        Подсказка: <b>${v?v.ru:'—'}</b></p>
+      <div class="builder" id="builder"></div>
+      <div class="pool" id="pool"></div>
+      <div class="retry" id="retry"></div>
+      <div class="rowbtns">
+        <button class="btn ghost" id="reset">Сбросить</button>
+        <button class="btn" id="check">Проверить</button>
+      </div>`;
+    const builder=document.getElementById('builder'); const pool=document.getElementById('pool');
+    let letters=word.split(''); let scrambled=shuffle(letters);
+    // защита: чтобы не совпало случайно с исходным порядком
+    if(scrambled.join('')===word && word.length>1){ scrambled=shuffle(letters); }
+    let chosen=[]; let attempts=0; let done=false;
+    scrambled.forEach(ch=>{
+      const t=document.createElement('button'); t.className='tile lett'; t.textContent=ch;
+      t.onclick=()=>{ if(done||t.classList.contains('used')) return;
+        t.classList.add('used'); chosen.push({c:ch,el:t}); paint(); };
+      pool.appendChild(t);
+    });
+    function paint(){
+      builder.innerHTML='';
+      chosen.forEach((c,ci)=>{
+        const p=document.createElement('button'); p.className='tile lett placed'; p.textContent=c.c;
+        p.onclick=()=>{ if(done) return; c.el.classList.remove('used'); chosen.splice(ci,1); paint(); };
+        builder.appendChild(p);
+      });
+    }
+    document.getElementById('reset').onclick=()=>{ if(done) return;
+      chosen.forEach(c=>c.el.classList.remove('used')); chosen=[]; paint();
+      document.getElementById('retry').textContent=''; };
+    document.getElementById('check').onclick=()=>{
+      if(done) return;
+      const got=chosen.map(c=>c.c).join('').toLowerCase();
+      if(got===word.toLowerCase()){ done=true; addCorrect(); correctToast(()=>{ i++; q(); }); }
+      else{ attempts++;
+        if(attempts>=2){ done=true; wrongPanel(label(v), ()=>{ i++; q(); }); }
+        else document.getElementById('retry').textContent='Не совсем. Попробуй ещё раз 🙂';
+      }
+    };
+  }
+  q();
+}
+
+/* ---------- BOSS ---------- */
+function renderBoss(st){
+  setPill(st.title); updateHUD();
+  let hp=st.hp; const maxHp=st.hp; let pi=0; let pool=shuffle(st.pool);
+  function frame(){
+    elScreen.innerHTML=`<div class="panel">
+      <p style="margin:.1em 0 .2em"><span class="step-num">⚡</span><b>${st.proj}</b></p>
+      <div class="bosswrap">
+        <div id="bossart">${stormBoss('')}</div>
+        <div class="lab" style="display:flex;justify-content:space-between;max-width:320px;margin:0 auto;font-weight:800;font-size:.8rem"><span>Грозовик</span><span id="hptxt">${hp} HP</span></div>
+        <div class="hpbar"><div class="hpfill" id="hpfill" style="width:${hp/maxHp*100}%"></div></div>
+      </div>
+      <div id="body"></div></div>`;
+    qbody();
+  }
+  function qbody(){
+    if(hp<=0){ return bossWin(); }
+    if(pi>=pool.length){ pool=shuffle(st.pool); pi=0; }   // циклы при ошибках
+    const it=pool[pi];
+    const body=document.getElementById('body');
+    body.innerHTML=`<p class="disp center" style="font-size:1.5rem;margin:8px 0 14px">${it.q}</p>
+      <div class="opts" id="opts"></div>`;
+    const wrap=document.getElementById('opts'); let done=false;
+    shuffle(it.opts).forEach(o=>{
+      const b=document.createElement('button'); b.className='opt'; b.textContent=o;
+      b.onclick=()=>{ if(done) return; done=true;
+        if(o===it.a){
+          b.classList.add('correct'); addCorrect();
+          hp=Math.max(0,hp-1); updateBoss('bosshit');
+          correctToast(()=>{ pi++; qbody(); });
+        } else {
+          b.classList.add('wrong');
+          [...wrap.children].forEach(c=>{ if(c.textContent===it.a) c.classList.add('correct'); });
+          hp=Math.min(maxHp+3,hp+1); updateBoss('bossheal');
+          wrongPanel(it.a, ()=>{ pi++; qbody(); });
+        }
+      };
+      wrap.appendChild(b);
+    });
+  }
+  function updateBoss(anim){
+    const f=document.getElementById('hpfill'); const t=document.getElementById('hptxt');
+    if(f) f.style.width=(hp/maxHp*100)+'%';
+    if(t) t.textContent=hp+' HP';
+    const art=document.getElementById('bossart');
+    if(art){ art.innerHTML=stormBoss(anim); }
+  }
+  function bossWin(){ nextStage(); }
+  frame();
+}
+
+/* ---------- WIN ---------- */
+function renderWin(){
+  setPill('Готово!'); updateHUD();
+  let stars=1;
+  if(score>=540) stars=3; else if(score>=420) stars=2; else if(score>=300) stars=1; else stars=1;
+  const starStr='⭐'.repeat(stars)+'☆'.repeat(3-stars);
+  elScreen.innerHTML=`<div class="panel win center">
+    <div class="mobile-art">${mobileArt()}</div>
+    <h2>Мобиль готов! 🎉</h2>
+    <div class="stars">${starStr}</div>
+    <p style="font-size:1.2rem">Очки: <b>${score}</b> из ${MAX_SCORE}</p>
+    <p>Ты собрал погодный мобиль и победил Грозовика. Отличная работа! 👏</p>
+    <button class="btn go" id="again">Сыграть ещё раз 🔁</button>
+  </div>`;
+  document.getElementById('again').onclick=()=>{
+    score=0; progress=0; stageIndex=0; updateHUD(); renderStage();
+  };
+}
+
+/* ====================== СТАРТ ====================== */
+updateHUD();
+renderStage();
+</script>
+</body>
+</html>
